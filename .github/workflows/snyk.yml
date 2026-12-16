@@ -40,21 +40,27 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      # snyk/actions/node is a Docker action that pulls snyk/snyk:node from
+      # Docker Hub before the job starts, and on 2026-12-16 Docker Hub refused
+      # those pulls. The setup action downloads the CLI binary from Snyk and
+      # checks its SHA-256 instead. On 2026-12-16, 1.1309.0 was the newest
+      # release older than the 14-day min-release-age in .npmrc.
+      - name: Install the Snyk CLI
+        uses: snyk/actions/setup@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
+        with:
+          snyk-version: v1.1309.0
+
       - name: Run Snyk to check for vulnerabilities
-        uses: snyk/actions/node@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=high
+        run: snyk test --severity-threshold=high
 
       - name: Run Snyk Code test
-        uses: snyk/actions/node@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          command: code test
+        run: snyk code test
 
       - name: Verify the scanned source stayed unchanged
         if: always()
