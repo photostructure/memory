@@ -77,6 +77,12 @@ const installScript = join(projectRoot, "scripts", "install.cjs");
         npm_config_global: "true",
         npm_config_cache: cache,
         npm_config_offline: "true",
+        // Under scripts/sanitizers-test.sh, each preloaded Node process can
+        // spend about 10 s in LeakSanitizer's exit check, and this install
+        // starts three in series. The Jest process still loads the addon under
+        // ASan and leak-checks it. Without a preloaded ASan runtime this
+        // variable has no effect.
+        ASAN_OPTIONS: `${process.env["ASAN_OPTIONS"] ?? ""}:detect_leaks=0`,
         // node-gyp-build probes the real native binary via its test command.
         // npm lifecycle scripts include this bin directory on PATH too.
         PATH: [join(projectRoot, "node_modules", ".bin"), tempRoot].join(
