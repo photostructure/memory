@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 import { exec as execCallback, execSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, writeFileSync } from "node:fs";
 import { cpus, platform } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -27,20 +27,6 @@ const colors = {
   blue: "\x1b[34m",
   dim: "\x1b[2m",
 } as const;
-
-// Check for required tools (non-Windows only)
-function checkCommand(command: string, installHint: string): boolean {
-  if (isWindows) return true; // Skip on Windows
-
-  try {
-    execSync(`which ${command}`, { stdio: "ignore" });
-    return true;
-  } catch {
-    console.error(`Error: '${command}' not found in PATH.`);
-    console.error(`To install: ${installHint}`);
-    return false;
-  }
-}
 
 // Find clang-tidy binary
 function findClangTidy(): string | null {
@@ -370,31 +356,22 @@ async function generateWindowsCompileCommands(): Promise<boolean> {
   }
 }
 
-// Generate compile_commands.json for Unix-like systems
+// Generate compile_commands.json for Unix-like systems.
+//
+// gyp's compile_commands_json generator writes the database from binding.gyp
+// without compiling or intercepting anything. `bear -- npm run
+// node-gyp-rebuild` did this before, until bear 4.3.0 on the macos-15 runner
+// sometimes left out src/binding.cpp: clang-tidy then borrowed nothing.c's
+// flags and reported 'napi.h' file not found.
 async function generateUnixCompileCommands(): Promise<void> {
   console.log("Generating compile_commands.json...");
-
-  if (
-    !checkCommand(
-      "bear",
-      isLinux
-        ? "sudo apt-get install bear"
-        : isMacOS
-          ? "brew install bear"
-          : "see https://github.com/rizsotto/Bear",
-    )
-  ) {
-    process.exit(1);
-  }
-
-  execSync("bear -- npm run node-gyp-rebuild", {
+  execSync("npx node-gyp configure -- -f compile_commands_json", {
     stdio: "inherit",
   });
-
-  if (!existsSync("compile_commands.json")) {
-    console.error("Failed to generate compile_commands.json");
-    process.exit(1);
-  }
+  copyFileSync(
+    join("build", "Release", "compile_commands.json"),
+    "compile_commands.json",
+  );
 }
 
 // Get source files to check
@@ -489,8 +466,8 @@ async function runClangTidyOnFile(
         extraArgs = `--config-file=${configPath}`;
       }
     } else if (isMacOS) {
-      // Homebrew's clang-tidy consumes a compile_commands.json produced by
-      // Apple's /usr/bin/cc. All it needs is the macOS SDK sysroot -- it then
+      // Homebrew's clang-tidy consumes a compile_commands.json written for
+      // Apple's c++. All it needs is the macOS SDK sysroot -- it then
       // finds its OWN resource headers (stddef.h -> size_t/ptrdiff_t) and the
       // SDK's C headers and frameworks correctly.
       //

@@ -34,7 +34,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-tidy bear build-essential
+          sudo apt-get install -y clang-tidy build-essential
 
       - name: Install macOS analysis tools
         if: runner.os == 'macOS'
@@ -43,7 +43,7 @@ jobs:
           # now flags as untrusted on every invocation. We only install from
           # homebrew/core, so drop the tap instead of granting it trust.
           brew untap aws/tap || true
-          brew install llvm bear
+          brew install llvm
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -55,15 +55,6 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run linters
         run: npm run lint
-      # clang-tidy reported 'napi.h' file not found for src/binding.cpp on
-      # macos-15, but not on a macOS 27 workstation with the same bear and
-      # LLVM. This prints what it read.
-      - name: Show the compile database clang-tidy read
-        if: failure() && runner.os == 'macOS'
-        run: |
-          bear --version
-          which -a make cc c++
-          cat compile_commands.json
       - name: Build JavaScript and declarations
         run: npm run build:dist
       - name: Verify package exports

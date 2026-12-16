@@ -268,3 +268,16 @@ undefined`. The field names follow the sysctl names so a search finds both.
   `codex 01a27daa-1afe-7b13-813f-a00a12bd898b` and
   `claude c1e33444-6895-48d1-84fc-c9467d407aa7`: Codex LAND, Claude LAND, no
   findings.
+- 2026-12-16, same session. The first CI run of the new name, run
+  49740810528, failed only `Lint on macos-15`: clang-tidy reported
+  `src/binding.cpp:4:10: 'napi.h' file not found`. Run 49886340499 passed on
+  the same runner image, bear 4.3.0, and LLVM 23.1.7, so the failure is
+  intermittent. With only `nothing.c` in the database, clang-tidy borrows its
+  flags and prints that exact error, so bear had dropped `binding.cpp`'s
+  entry. 30 local bear runs (4.3.0 and 4.3.1) never dropped it. Matthew chose
+  gyp's `compile_commands_json` generator over bear on macOS and Linux
+  (former 1E-4, conditional on equivalence): its database matched bear's flag
+  for flag on m1 and speedy, except bear also captured the shell's
+  `CPPFLAGS`. An injected null dereference in `binding.cpp` fails the lint on
+  both platforms. fs-metadata's `scripts/clang-tidy.ts` and both
+  lint jobs' bear installs are the same and need the same change.

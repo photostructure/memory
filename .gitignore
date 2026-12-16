@@ -30,7 +30,7 @@ compiled/
 stage/
 *.node
 
-# Dynamically created by Bear and fed to clang-tidy:
+# Written by scripts/clang-tidy.ts and fed to clang-tidy:
 compile_commands*.json
 
 # temporary files from tools
