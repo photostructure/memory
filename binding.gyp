@@ -222,13 +222,17 @@
               # (c++20, not gnu++20) on purpose: Linux is the permissive one, so
               # a GNU extension that slips into the code fails here first.
               #
-              # Verified against MACOSX_DEPLOYMENT_TARGET 10.15: libc++ marks a
+              # Verified against MACOSX_DEPLOYMENT_TARGET 11.0: libc++ marks a
               # few C++20 library features unavailable on older deployment
               # targets, but none that this addon uses.
               "CLANG_CXX_LANGUAGE_STANDARD": "c++20",
               "GCC_ENABLE_CPP_EXCEPTIONS": "YES",
               "CLANG_CXX_LIBRARY": "libc++",
-              "MACOSX_DEPLOYMENT_TARGET": "10.15",
+              # Node 22's common.gypi targets 11.0, and the oldest Node this
+              # package supports can't run on anything older. The macOS 27.2
+              # SDK's libc++ warns "The selected platform is no longer
+              # supported by libc++" below 11.0.
+              "MACOSX_DEPLOYMENT_TARGET": "11.0",
               # == -fvisibility=hidden / -fvisibility-inlines-hidden
               "GCC_SYMBOLS_PRIVATE_EXTERN": "YES",
               "GCC_INLINES_ARE_PRIVATE_EXTERN": "YES",
