@@ -71,7 +71,7 @@ echo "Building native module in Debian 11 Bullseye container for GLIBC 2.31 comp
 echo "Target architecture: $TARGET_ARCH (Docker platform: linux/$DOCKER_ARCH)"
 
 # Create a container, build inside it, then copy artifacts out
-CONTAINER_NAME="heap-trim-build-$$"
+CONTAINER_NAME="memory-build-$$"
 
 # Start container in background
 docker run -d \

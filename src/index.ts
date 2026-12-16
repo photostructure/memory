@@ -2,15 +2,33 @@ import nodeGypBuild from "node-gyp-build";
 import { join } from "node:path";
 import { _dirname } from "./dirname";
 
-/** The functions the native addon exports. */
-export interface HeapTrimModule {
-  /** @see {@link heapTrim} */
-  heapTrim(): boolean;
+/** The macOS kernel's memory readings. @see {@link memoryStatus} */
+export interface MemoryStatus {
+  /**
+   * `kern.memorystatus_level`: the percentage of physical memory the kernel
+   * counts as available, 0 to 100.
+   */
+  memorystatusLevel: number;
+  /**
+   * `kern.memorystatus_vm_pressure_level`: 1 (normal), 2 (warning), or
+   * 4 (critical).
+   */
+  vmPressureLevel: number;
 }
 
-// The addon is built and loaded only on glibc, because only glibc's trim call
-// released memory. Each of these measurements allocated 128 MiB as Buffer
-// backing stores, kept only the last one, collected the rest, then trimmed:
+/** The functions the native addon exports. */
+export interface MemoryModule {
+  /** @see {@link heapTrim} */
+  heapTrim(): boolean;
+  /** @see {@link memoryStatus} */
+  memoryStatus(): MemoryStatus | undefined;
+}
+
+// The addon is built and loaded on glibc, for heapTrim(), and on macOS, for
+// memoryStatus(). heapTrim() calls a trim function only on glibc, because only
+// glibc's trim call released memory. Each of these measurements allocated
+// 128 MiB as Buffer backing stores, kept only the last one, collected the
+// rest, then trimmed:
 //
 // - macOS: malloc_zone_pressure_relief(nullptr, 0) returned 0 bytes. On m1
 //   (macOS 27.2, arm64, Node 24.22.1) with 64 KiB buffers, the physical
@@ -30,9 +48,10 @@ const isGlibc =
     .header.glibcVersionRuntime != null;
 
 // Use _dirname() helper that works in both CJS/ESM and Jest
-const binding: HeapTrimModule = isGlibc
-  ? (nodeGypBuild(join(_dirname(), "..")) as HeapTrimModule)
-  : { heapTrim: () => false };
+const binding: MemoryModule =
+  isGlibc || process.platform === "darwin"
+    ? (nodeGypBuild(join(_dirname(), "..")) as MemoryModule)
+    : { heapTrim: () => false, memoryStatus: () => undefined };
 
 /**
  * Returns free C heap memory to the operating system.
@@ -54,12 +73,40 @@ const binding: HeapTrimModule = isGlibc
  *
  * @example
  * ```typescript
- * import { heapTrim } from "@photostructure/heap-trim";
+ * import { heapTrim } from "@photostructure/memory";
  *
  * heapTrim();
  * ```
  */
 export const heapTrim: () => boolean = binding.heapTrim;
+
+/**
+ * Returns the macOS kernel's own memory readings, which count memory the
+ * kernel can compress or swap.
+ *
+ * On macOS, Node's `process.availableMemory()` counts only free, inactive, and
+ * purgeable pages, so it can report a fraction of what the kernel considers
+ * available. On Linux and Windows `process.availableMemory()` already counts
+ * reclaimable memory, so this returns `undefined` there.
+ *
+ * `memorystatusLevel` is not the kernel's pressure state: macOS can report
+ * warning pressure while the level is near 40%. Read both fields.
+ *
+ * @returns the readings on macOS, and `undefined` everywhere else.
+ * @throws on macOS if either `sysctlbyname()` read fails.
+ *
+ * @example
+ * ```typescript
+ * import { memoryStatus } from "@photostructure/memory";
+ *
+ * const status = memoryStatus();
+ * if (status?.vmPressureLevel === 1) {
+ *   console.log(`${status.memorystatusLevel}% of memory is available`);
+ * }
+ * ```
+ */
+export const memoryStatus: () => MemoryStatus | undefined =
+  binding.memoryStatus;
 
 // Default export for CommonJS compatibility
 export default binding;

@@ -33,7 +33,7 @@ if (isWindowsCI) {
 
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 const config = {
-  displayName: `@photostructure/heap-trim (${isESM ? "ESM" : "CJS"})`,
+  displayName: `@photostructure/memory (${isESM ? "ESM" : "CJS"})`,
   testEnvironment: "jest-environment-node",
   ...(maxWorkers != null ? { maxWorkers } : {}),
   ...(workerIdleMemoryLimit != null ? { workerIdleMemoryLimit } : {}),

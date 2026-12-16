@@ -5,13 +5,19 @@ this file, so Claude Code and Codex read the same rules.
 
 ## Project Overview
 
-@photostructure/heap-trim - Native Node.js module with one function,
-`heapTrim()`, that asks the C allocator to return free heap pages to the
-operating system. It calls `malloc_trim(0)` on glibc Linux and does nothing
-elsewhere. The addon is built, shipped, and loaded only on glibc Linux; on
-musl, macOS, and Windows `src/index.ts` exports a function that returns
-`false`, and the install script builds nothing. `src/index.ts` records the
-macOS and Windows measurements that decided that.
+@photostructure/memory - Native Node.js module with two functions:
+
+- `heapTrim()` asks the C allocator to return free heap pages to the
+  operating system. It calls `malloc_trim(0)` on glibc Linux and returns
+  `false` elsewhere. `src/index.ts` records the macOS and Windows
+  measurements that decided that.
+- `memoryStatus()` returns the macOS kernel's `kern.memorystatus_level` and
+  `kern.memorystatus_vm_pressure_level`, read with `sysctlbyname()`, and
+  `undefined` elsewhere.
+
+The addon is built, shipped, and loaded only on glibc Linux and macOS. On
+musl and Windows `src/index.ts` exports functions that return `false` and
+`undefined`, and the install script builds nothing.
 
 ### Directory Structure
 
@@ -21,7 +27,7 @@ macOS and Windows measurements that decided that.
 - `build/` - All build artifacts (gitignored)
   - `build/docs/` - Generated API documentation from TypeDoc (deployed to GitHub Pages)
 - `scripts/` - Build and utility scripts
-- `prebuilds/` - Prebuilt glibc Linux x64 and arm64 binaries
+- `prebuilds/` - Prebuilt glibc Linux and macOS x64 and arm64 binaries
 
 ### Before a release
 
@@ -70,7 +76,7 @@ Jest 30 doesn't support Node.js 23. Use Node.js 22, 24, or 26.
   And `OTHER_CPLUSPLUSFLAGS` must keep `"$(inherited)"`, or the C++ TUs lose every
   `OTHER_CFLAGS` hardening flag.
 - **`_FORTIFY_SOURCE` must be OFF under ASan.** `binding.gyp` keys this off the
-  `HEAP_TRIM_SANITIZE` env var; `scripts/sanitizers-test.sh` sets it.
+  `MEMORY_SANITIZE` env var; `scripts/sanitizers-test.sh` sets it.
 - **`_FORTIFY_SOURCE=3` silently degrades to level 2** on our Bullseye/GCC 10.2 floor, so `=2`
   is intentional.
 - **Sanitizer suppressions must never match first-party frames.** Keep
@@ -81,7 +87,9 @@ Jest 30 doesn't support Node.js 23. Use Node.js 22, 24, or 26.
 Run `npm run check:memory`:
 
 - **Linux**: AddressSanitizer/LeakSanitizer/UndefinedBehaviorSanitizer over the Jest suite (`scripts/sanitizers-test.sh`, needs clang)
-- **Everywhere else**: nothing, because no native code loads there
+- **macOS**: nothing. The addon loads there for `memoryStatus()`, but no
+  sanitizer run covers it.
+- **musl and Windows**: nothing, because no native code loads there
 
 ## CI/CD Test Reliability
 

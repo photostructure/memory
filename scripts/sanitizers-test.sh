@@ -1,6 +1,6 @@
 #!/bin/bash
 # AddressSanitizer, LeakSanitizer, and UndefinedBehaviorSanitizer test runner
-# for @photostructure/heap-trim
+# for @photostructure/memory
 # Runs comprehensive memory safety checks on native code
 
 set -euo pipefail
@@ -43,7 +43,7 @@ rm -f "$OUTPUT_FILE"
 # FORTIFY's libc interceptors collide with ASan's, producing false positives and
 # false negatives (OpenSSF Compiler Options Hardening Guide). Overriding via env
 # CFLAGS ordering would be fragile; the gyp variable is explicit.
-export HEAP_TRIM_SANITIZE=1
+export MEMORY_SANITIZE=1
 
 # Set up build environment.
 #

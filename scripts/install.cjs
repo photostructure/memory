@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Install script: on glibc Linux, runs node-gyp-build, which loads a prebuild
- * or compiles the addon from source. Everywhere else it does nothing.
+ * Install script: on glibc Linux and macOS, runs node-gyp-build, which loads a
+ * prebuild or compiles the addon from source. Everywhere else it does nothing.
  *
  * node-gyp-build is resolved through require.resolve and run with this
  * process's own interpreter, rather than spawned as `npx node-gyp-build`.
@@ -17,9 +17,12 @@
 
 const { spawnSync } = require("node:child_process");
 
-// src/index.ts loads the addon only on glibc, and only glibc has prebuilds, so
-// building it anywhere else would compile a file nothing loads.
-if (process.report.getReport().header.glibcVersionRuntime == null) {
+// src/index.ts loads the addon only on glibc and macOS, and only those have
+// prebuilds, so building it anywhere else would compile a file nothing loads.
+if (
+  process.report.getReport().header.glibcVersionRuntime == null &&
+  process.platform !== "darwin"
+) {
   process.exit(0);
 }
 

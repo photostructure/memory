@@ -1,6 +1,6 @@
 # Node 26/OpenSSL retains its built-in compression-method registry for the
 # lifetime of the process (observed as one 24-byte allocation at shutdown).
-# This exact external leaf cannot match ordinary heap-trim allocation stacks.
+# This exact external leaf cannot match this addon's allocation stacks.
 leak:ossl_load_builtin_compressions
 
 # Jest's vm contexts are retained by Node at process exit. The allocation path
@@ -24,6 +24,6 @@ leak:node::contextify::ContextifyScript::New
 # silence our own leaks. Constructors/factories cannot appear there.
 
 # @unrs/resolver is Jest's native resolver dependency. Its N-API references are
-# outside this addon and the library-specific rule cannot match heap_trim.node.
+# outside this addon and the library-specific rule cannot match memory.node.
 leak:resolver.linux-x64-gnu.node
 leak:resolver.linux-arm64-gnu.node

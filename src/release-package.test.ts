@@ -14,14 +14,14 @@ import {
 } from "./release-prebuild-artifacts";
 
 describe("release package", () => {
-  const identity = { name: "@photostructure/heap-trim", version: "9.9.9" };
+  const identity = { name: "@photostructure/memory", version: "9.9.9" };
   const packedPrebuilds = prebuildTargets.map(
     (target) => `package/${expectedPrebuildPath(identity.name, target)}`,
   );
   let tempRoot: string;
 
   beforeEach(async () => {
-    tempRoot = await mkdtemp(join(tmpdir(), "heap-trim-package-test-"));
+    tempRoot = await mkdtemp(join(tmpdir(), "memory-package-test-"));
   });
 
   afterEach(async () => {
@@ -37,10 +37,10 @@ describe("release package", () => {
     test("returns the packed filename npm reports", () => {
       expect(
         packedFilename(
-          [{ ...identity, filename: "photostructure-heap-trim-9.9.9.tgz" }],
+          [{ ...identity, filename: "photostructure-memory-9.9.9.tgz" }],
           identity,
         ),
-      ).toBe("photostructure-heap-trim-9.9.9.tgz");
+      ).toBe("photostructure-memory-9.9.9.tgz");
     });
 
     test("rejects a pack record for another version", () => {
@@ -49,7 +49,7 @@ describe("release package", () => {
           [{ ...identity, version: "1.0.0", filename: "x.tgz" }],
           identity,
         ),
-      ).toThrow(/identifies @photostructure\/heap-trim@1\.0\.0/);
+      ).toThrow(/identifies @photostructure\/memory@1\.0\.0/);
     });
 
     test("rejects more than one pack record", () => {

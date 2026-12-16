@@ -16,10 +16,14 @@ permissions:
 
 jobs:
   lint:
-    # Linux only: src/index.ts loads the addon only on glibc, so the glibc
-    # branch of src/binding.cpp is the one that ships.
-    name: Lint
-    runs-on: ubuntu-24.04
+    name: Lint on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # src/index.ts loads the addon on glibc Linux and macOS, and clang-tidy
+        # sees only the host's branch of src/binding.cpp, so lint runs on both.
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,9 +31,19 @@ jobs:
           persist-credentials: false
 
       - name: Install Linux analysis tools
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-tidy bear build-essential
+
+      - name: Install macOS analysis tools
+        if: runner.os == 'macOS'
+        run: |
+          # The runner image pre-taps aws/tap (for aws-sam-cli), which Homebrew
+          # now flags as untrusted on every invocation. We only install from
+          # homebrew/core, so drop the tap instead of granting it trust.
+          brew untap aws/tap || true
+          brew install llvm bear
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -79,6 +93,74 @@ jobs:
           if-no-files-found: error
       - run: git diff --exit-code
 
+  prebuild-mac-x64:
+    name: Build macOS x64 prebuild
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build:native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prebuild-darwin-x64
+          path: prebuilds/
+          if-no-files-found: error
+      - run: git diff --exit-code
+
+  prebuild-mac-arm64:
+    name: Build macOS ARM64 prebuild
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build:native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prebuild-darwin-arm64
+          path: prebuilds/
+          if-no-files-found: error
+      - run: git diff --exit-code
+
+  test-mac:
+    name: Test Node.js ${{ matrix.node-version }} on ${{ matrix.os }}
+    needs:
+      - prebuild-mac-x64
+      - prebuild-mac-arm64
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+        node-version: [22, 24, 26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: prebuild-darwin-*
+          path: prebuilds/
+          merge-multiple: true
+      - run: npm ci --ignore-scripts
+      - run: npm run tests
+      - run: git diff --exit-code
+
   test-ubuntu:
     name: Test Node.js ${{ matrix.node-version }} on ${{ matrix.os }} ${{ matrix.arch }}
     needs: prebuild-linux-glibc
@@ -112,7 +194,10 @@ jobs:
   # workflow file is frozen at its tag, so a defect there costs a version.
   pack:
     name: Pack the release tarball
-    needs: prebuild-linux-glibc
+    needs:
+      - prebuild-linux-glibc
+      - prebuild-mac-x64
+      - prebuild-mac-arm64
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -285,6 +370,7 @@ jobs:
     needs:
       - changelog
       - lint
+      - test-mac
       - test-ubuntu
       - verify-package
       - verify-package-alpine

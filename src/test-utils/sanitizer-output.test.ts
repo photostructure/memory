@@ -8,7 +8,7 @@ describe("analyzeSanitizerOutput", () => {
     const output = `==42== ERROR: AddressSanitizer heap-use-after-free
 READ of size 4 at 0x1234
     #0 0x1234 in Probe /workspace/src/windows/probe.cpp:42
-    #1 0x5678 in heap_trim.node
+    #1 0x5678 in memory.node
 SUMMARY: AddressSanitizer: heap-use-after-free
 `;
     expect(analyzeSanitizerOutput(output, 0)).toMatchObject({

@@ -1,3 +1,4 @@
+import nodeGypBuild from "node-gyp-build";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -11,50 +12,53 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { execPath } from "node:process";
 import { _dirname } from "./dirname";
-import { isGlibc } from "./test-utils/platform";
+import { loadsAddon } from "./test-utils/platform";
 
 const projectRoot = join(_dirname(), "..");
 const installScript = join(projectRoot, "scripts", "install.cjs");
 
-// Off glibc, src/index.ts never loads the addon, so the install script must not
-// build one. A package directory with binding.gyp and no prebuild is what
-// sends node-gyp-build to node-gyp.
-(isGlibc ? describe.skip : describe)("install lifecycle off glibc", () => {
-  let packageRoot: string;
+// On musl and Windows, src/index.ts never loads the addon, so the install
+// script must not build one. A package directory with binding.gyp and no
+// prebuild is what sends node-gyp-build to node-gyp.
+(loadsAddon ? describe.skip : describe)(
+  "install lifecycle off glibc and macOS",
+  () => {
+    let packageRoot: string;
 
-  beforeEach(() => {
-    packageRoot = mkdtempSync(join(tmpdir(), "heap-trim install-"));
-    mkdirSync(join(packageRoot, "src"));
-    for (const file of ["package.json", "binding.gyp", "src/binding.cpp"]) {
-      copyFileSync(join(projectRoot, file), join(packageRoot, file));
-    }
-  });
-
-  afterEach(() => {
-    rmSync(packageRoot, { recursive: true, force: true });
-  });
-
-  it("exits 0 without building the native addon", () => {
-    const result = spawnSync(execPath, [installScript], {
-      cwd: packageRoot,
-      encoding: "utf8",
-      timeout: 30_000,
+    beforeEach(() => {
+      packageRoot = mkdtempSync(join(tmpdir(), "memory install-"));
+      mkdirSync(join(packageRoot, "src"));
+      for (const file of ["package.json", "binding.gyp", "src/binding.cpp"]) {
+        copyFileSync(join(projectRoot, file), join(packageRoot, file));
+      }
     });
 
-    expect({ status: result.status, stderr: result.stderr }).toEqual({
-      status: 0,
-      stderr: "",
+    afterEach(() => {
+      rmSync(packageRoot, { recursive: true, force: true });
     });
-    expect(existsSync(join(packageRoot, "build"))).toBe(false);
-  });
-});
+
+    it("exits 0 without building the native addon", () => {
+      const result = spawnSync(execPath, [installScript], {
+        cwd: packageRoot,
+        encoding: "utf8",
+        timeout: 30_000,
+      });
+
+      expect({ status: result.status, stderr: result.stderr }).toEqual({
+        status: 0,
+        stderr: "",
+      });
+      expect(existsSync(join(packageRoot, "build"))).toBe(false);
+    });
+  },
+);
 
 // A private PATH can expose Node without npm/npx using a symlink on POSIX.
-(isGlibc ? describe : describe.skip)("install lifecycle", () => {
+(loadsAddon ? describe : describe.skip)("install lifecycle", () => {
   let tempRoot: string;
 
   beforeEach(() => {
-    tempRoot = mkdtempSync(join(tmpdir(), "heap-trim install-"));
+    tempRoot = mkdtempSync(join(tmpdir(), "memory install-"));
     symlinkSync(execPath, join(tempRoot, "node"));
   });
 
@@ -99,5 +103,7 @@ const installScript = join(projectRoot, "scripts", "install.cjs");
       stdout: expect.any(String),
     });
     expect(existsSync(join(cache, "_npx"))).toBe(false);
+    // node-gyp-build.path() throws when neither a prebuild nor a build exists.
+    expect(nodeGypBuild.path(projectRoot)).toMatch(/\.node$/);
   });
 });

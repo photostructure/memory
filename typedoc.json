@@ -1,7 +1,7 @@
 {
   "entryPoints": ["src/index.ts"],
   "out": "build/docs",
-  "name": "@photostructure/heap-trim",
+  "name": "@photostructure/memory",
   "includeVersion": false,
   "excludePrivate": true,
   "excludeInternal": true,
@@ -11,8 +11,8 @@
   "tsconfig": "tsconfig.base.json",
   "projectDocuments": ["SECURITY.md", "LICENSE.txt"],
   "navigationLinks": {
-    "GitHub": "https://github.com/photostructure/heap-trim",
-    "NPM": "https://www.npmjs.com/package/@photostructure/heap-trim"
+    "GitHub": "https://github.com/photostructure/memory",
+    "NPM": "https://www.npmjs.com/package/@photostructure/memory"
   },
   "highlightLanguages": [
     "typescript",

@@ -1,4 +1,4 @@
-# Releasing `@photostructure/heap-trim`
+# Releasing `@photostructure/memory`
 
 Releases start from a tested `main` commit. A maintainer approves the npm stage
 with 2FA, and once npm serves the version, the workflow creates the immutable
@@ -18,7 +18,7 @@ Verify these conditions:
   bump: `## [Unreleased (patch)]`, `## [Unreleased (minor)]`, or
   `## [Unreleased (major)]`. The release job renames it to
   `## [X.Y.Z] - YYYY-MM-DD`, and those notes become the GitHub release notes.
-- npm Trusted Publisher identifies `photostructure/heap-trim` and
+- npm Trusted Publisher identifies `photostructure/memory` and
   `publish.yaml`, with only staged publishing allowed.
 - GitHub Actions can read `SSH_SIGNING_KEY`, `GIT_USER_NAME`, and
   `GIT_USER_EMAIL`.
@@ -83,8 +83,8 @@ yet:
   `publish.yaml` at that tag.
   [`photostructure/changelog-release-action`](https://github.com/photostructure/changelog-release-action)
   does the `CHANGELOG.md` work and the npm wait below.
-- `publish.yaml` (**Stage npm Release**) validates the tag, rebuilds both glibc
-  prebuilds from it, packs one tarball, tests that tarball on every supported
+- `publish.yaml` (**Stage npm Release**) validates the tag, rebuilds the glibc Linux
+  and macOS prebuilds from it, packs one tarball, tests that tarball on every supported
   platform, and stages it with `npm stage publish`. npm trusts only this
   workflow file, by name, to stage the package, so renaming it means changing
   the package's trusted-publisher settings on npmjs.com.
@@ -112,7 +112,8 @@ yet:
   `CHANGELOG.md`, signs the commit and tag, and pushes them atomically.
 - `publish.yaml` accepts only a signed `vMAJOR.MINOR.PATCH` annotated tag whose
   package version and target commit match the workflow ref.
-- Both native binaries (glibc Linux x64 and arm64) are rebuilt from that tag. Immediately before
+- The four native binaries (glibc Linux and macOS, each x64 and arm64) are
+  rebuilt from that tag. Immediately before
   packaging, the workflow requires `prebuilds/` to contain exactly the expected
   paths — no missing or extra files. Platform and architecture are encoded in
   each `prebuilds/<platform>-<arch>/` path, with Linux libc in the filename.

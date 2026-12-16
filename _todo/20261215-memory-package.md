@@ -19,13 +19,15 @@ counters; PhotoStructure decides how to use them.
 
 ## Current phase
 
-Next: write the failing `memoryStatus()` tests.
+Next: Matthew approves the three package commits, then answers Q1 before
+the release step.
 
 - [x] Research & planning — measurements and decisions below
-- [ ] Breaking tests written
-- [ ] Implementation
+- [x] Breaking tests written
+- [x] Implementation
 - [ ] Integration verified — `make preflight` here; CI green, including the
-      new macOS test job
+      new macOS test job (`make preflight` passes on macOS and Linux; CI
+      needs a push)
 - [ ] Reviewed
 - [ ] Released under the new name (Matthew)
 - [ ] PhotoStructure switched to the new package
@@ -51,12 +53,12 @@ Next: write the failing `memoryStatus()` tests.
 Measured on the 8 GiB, 8-core Mac mini (macOS 27.2, Node 24.22.3) on
 2026-12-15, with PhotoStructure syncing and the Claude desktop app running:
 
-| Reading                                   | First sample | Later sample |
-| ----------------------------------------- | ------------ | ------------ |
-| `process.availableMemory()`               | 1,682 MiB    | 1,540 MiB    |
-| `kern.memorystatus_level`                 | 42           | 39           |
-| `kern.memorystatus_vm_pressure_level`     | 1 (normal)   | 2 (warning)  |
-| `vm.swapusage` used                       | 3,766 MB     | 3,554 MB     |
+| Reading                               | First sample | Later sample |
+| ------------------------------------- | ------------ | ------------ |
+| `process.availableMemory()`           | 1,682 MiB    | 1,540 MiB    |
+| `kern.memorystatus_level`             | 42           | 39           |
+| `kern.memorystatus_vm_pressure_level` | 1 (normal)   | 2 (warning)  |
+| `vm.swapusage` used                   | 3,766 MB     | 3,554 MB     |
 
 - `process.availableMemory()` is libuv's `uv_get_available_memory()`. On
   macOS it returns Mach's free + inactive + purgeable page counts, where
@@ -98,6 +100,26 @@ Measured on the 8 GiB, 8-core Mac mini (macOS 27.2, Node 24.22.3) on
   `false` when `__GLIBC__` is undefined, and `src/index.ts` records why macOS
   gets no trim call.
 
+Decided while implementing, by the implementing session, not Matthew:
+
+- `lint` gains a `macos-15` row: clang-tidy analyzes only the host's
+  preprocessor branch, so without it the shipping `__APPLE__` code is never
+  linted. Copied from fs-metadata's `lint` job, including its
+  `brew untap aws/tap` step.
+- `publish.yaml` gets the darwin prebuild jobs but no `npm run tests` job,
+  matching Linux: its `verify-package-mac-win` job already installs and loads
+  the packed package on `macos-15-intel` and `macos-15`, and `build.yml`'s
+  new `test-mac` job runs the Jest suite before the tag exists.
+- The addon target, C++ namespace, and sanitizer variable follow the new name:
+  `memory.node`, `photostructure::memory`, `MEMORY_SANITIZE` (fs-metadata's
+  pattern is `FS_METADATA_SANITIZE`). `src/heap-trim.test.ts` keeps its name,
+  because it tests `heapTrim()`.
+- The exported `HeapTrimModule` type became `MemoryModule`, since it now
+  describes both functions; `CHANGELOG.md` lists it under Changed.
+- `release:load-package` runs both checks as `node --eval` children from one
+  JavaScript source, instead of checking CommonJS in-process and ESM in a
+  child, so both entry points run the same assertions.
+
 ## Open questions
 
 - Q1: Which version does the first release under the new name get? Tag
@@ -125,26 +147,26 @@ undefined`. The field names follow the sysctl names so a search finds both.
 
 ## Tasks
 
-- [ ] Write tests in `src/` that fail today. On macOS, `memorystatusLevel`
-      is 0–100 and within a few points of `sysctl -n
-      kern.memorystatus_level` (the level moves between reads), and
+- [x] Write tests in `src/` that fail today. On macOS, `memorystatusLevel`
+      is 0–100 and within a few points of
+      `sysctl -n kern.memorystatus_level` (the level moves between reads), and
       `vmPressureLevel` is 1, 2, or 4. Don't assert a pressure level: a test
       can't force one, and it changes between reads. Elsewhere,
       `memoryStatus()` returns `undefined`. Spawning `sysctl` in a test is
       fine.
-- [ ] Add the `sysctlbyname` reads to `src/binding.cpp` behind
+- [x] Add the `sysctlbyname` reads to `src/binding.cpp` behind
       `#if defined(__APPLE__)`, and `memoryStatus()` to `src/index.ts` on
       the named and default exports.
-- [ ] Load the addon on macOS in `src/index.ts` and build it there in
+- [x] Load the addon on macOS in `src/index.ts` and build it there in
       `scripts/install.cjs`. Update the tests that assume glibc only:
       `src/install-script.test.ts`, "returns false without loading the
       native addon off glibc" in `src/heap-trim.test.ts`, and
       `src/release-prebuild-artifacts.test.ts`.
-- [ ] Add darwin x64 and arm64 to `prebuildTargets` in
+- [x] Add darwin x64 and arm64 to `prebuildTargets` in
       `src/release-prebuild-artifacts.ts`. Its targets require a `libc` field
       and `expectedPrebuildPath` always adds `.${libc}.node`, so darwin paths
       need a target shape without libc.
-- [ ] CI, in both `build.yml` and `publish.yaml`: add darwin prebuild jobs
+- [x] CI, in both `build.yml` and `publish.yaml`: add darwin prebuild jobs
       copied from fs-metadata and add them to `pack`'s `needs:`; add a macOS
       test job on `macos-15-intel` and `macos-15` that uses those prebuilds
       and runs `npm run tests`, and add it to the release job's `needs:`;
@@ -152,13 +174,13 @@ undefined`. The field names follow the sysctl names so a search finds both.
       call `memoryStatus()` from both entry points. Today Jest and
       clang-tidy run only on Ubuntu, so without these jobs no macOS code is
       tested before release. Decide whether `lint` gains a macos-15 row.
-- [ ] Rename to `@photostructure/memory` in every file
+- [x] Rename to `@photostructure/memory` in every file
       `rg -l --hidden -g '!.git' 'heap-trim|heap_trim|HEAP_TRIM'` lists,
       including `EXPECTED_PACKAGE_NAME` and `EXPECTED_REPOSITORY_URL` in
       `publish.yaml`, which reject a package whose identity doesn't match.
       Also rename the addon regex in `loadedAddons()` in
       `src/heap-trim.test.ts`, which the search misses.
-- [ ] Correct what becomes false once the addon loads on macOS: AGENTS.md's
+- [x] Correct what becomes false once the addon loads on macOS: AGENTS.md's
       overview and "Memory Checks", `doc/RELEASING.md`'s list of native
       binaries and its note that `publish.yaml` "rebuilds both glibc
       prebuilds", the comment on `build.yml`'s `lint` job, the comment on
@@ -188,8 +210,8 @@ undefined`. The field names follow the sysctl names so a search finds both.
 
 ## Tribal Knowledge
 
-- Reading these sysctls needs no privileges; `sysctl -n
-  kern.memorystatus_level` works as a normal user.
+- Reading these sysctls needs no privileges:
+  `sysctl -n kern.memorystatus_level` works as a normal user.
 - On macOS, `os.freemem()` is Mach's free count (free plus speculative
   pages), which was 192 MiB in the first sample.
 - Out of scope: lowering PhotoStructure's `workerMemoryMb` default. Doing
@@ -207,9 +229,9 @@ undefined`. The field names follow the sysctl names so a search finds both.
   figure; a later sample showed level 39 at warning pressure (R643-A).
   Matthew then chose to export the raw readings (former Q2), which replaced
   the planned `availableMemory()` with `memoryStatus()` after pass 4.
-  Review batch 1 (this file), pass 1, reviewers `claude
-  4c6c71da-edc6-4f02-9df2-5a9dab91a317` and `codex
-  01a27b8e-9623-77a0-8137-07052341ee62`. Accepted: R643-A (level is not
+  Review batch 1 (this file), pass 1, reviewers
+  `claude 4c6c71da-edc6-4f02-9df2-5a9dab91a317` and
+  `codex 01a27b8e-9623-77a0-8137-07052341ee62`. Accepted: R643-A (level is not
   pressure; former Q2 added), R643-B and R697-A (`v1.0.0` tag exists; Q1
   rewritten), R643-C and R697-B (no macOS tests in CI; CI task expanded),
   R643-D and R697-C (pnpm `allowBuilds` and forge unpack glob), R697-D
@@ -222,3 +244,19 @@ undefined`. The field names follow the sysctl names so a search finds both.
   LAND, Claude LAND. Pass 5, after the `memoryStatus()` change: Codex LAND,
   Claude LAND; its Minor note on the glibc default export was folded into
   the Solution without another pass.
+- 2026-12-15, `claude c5ef101f-f4f8-4d3d-816e-a4b0ac73291e`, implemented the
+  package-side tasks in this checkout. `make preflight` passed on m1 (macOS
+  27.2 arm64, Node 24.22.3) and on speedy (glibc x64, Node 24.22.1, in a
+  scratch copy; ASan/LSan/UBSan clean). The preflight dependency and pinned
+  action updates go in their own commit. Found in passing: the macOS build
+  warned "The selected platform is no longer supported by libc++" at
+  deployment target 10.15; raised to 11.0, Node 22's own target, in its own
+  commit. fs-metadata's `binding.gyp` has the same 10.15 target. Prettier
+  rewrote this file differently on each run where an inline code span wrapped
+  inside a list item; those spans are now on one line. Review batch 2 (the
+  package diff), pass 1, reviewers
+  `codex 01a27d7a-ee39-7a92-8df4-f232f072a97c` and
+  `claude e548935a-2a0b-4324-b72c-6ed03f825197`: Codex LAND, Claude LAND, no
+  findings. Codex could not rebuild natively or run the kernel reads in its
+  sandbox; Claude ran the native build, both test modes, and the packed
+  install and load on this Mac.

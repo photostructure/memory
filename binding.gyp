@@ -5,16 +5,16 @@
     # positives and false negatives. The OpenSSF Compiler Options Hardening
     # Guide is explicit that FORTIFY should be off for instrumented builds.
     #
-    # Sanitizer test runners export HEAP_TRIM_SANITIZE=1 so this flips to
+    # Sanitizer test runners export MEMORY_SANITIZE=1 so this flips to
     # "on" for instrumented builds only.
     # Relying on env CFLAGS ordering to override binding.gyp is fragile; this
     # makes the intent explicit and deterministic.
     #
     # The value is deliberately "on"/"off" rather than 1/0: gyp coerces
-    # numeric-looking strings to ints, so a `heap_trim_sanitize=="0"` test would
+    # numeric-looking strings to ints, so a `memory_sanitize=="0"` test would
     # silently compare int 0 against str "0" and always be false -- which
     # inverts the condition and ships _FORTIFY_SOURCE=0 in the release build.
-    "heap_trim_sanitize%": "<!(node -p \"process.env.HEAP_TRIM_SANITIZE ? 'on' : 'off'\")",
+    "memory_sanitize%": "<!(node -p \"process.env.MEMORY_SANITIZE ? 'on' : 'off'\")",
 
     # Absolute path to node-addon-api's headers, for -isystem.
     #
@@ -31,7 +31,7 @@
   },
   "targets": [
     {
-      "target_name": "heap_trim",
+      "target_name": "memory",
       "sources": [
         "src/binding.cpp"
       ],
@@ -96,7 +96,7 @@
             ],
             "conditions": [
               [
-                "heap_trim_sanitize=='off'",
+                "memory_sanitize=='off'",
                 {
                   # _FORTIFY_SOURCE requires -O1+ (Release gives -O3).
                   #
@@ -267,7 +267,7 @@
             },
             "conditions": [
               [
-                "heap_trim_sanitize=='off'",
+                "memory_sanitize=='off'",
                 {
                   "xcode_settings": {
                     "OTHER_CFLAGS": [

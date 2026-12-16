@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import { argv, env, execPath, platform } from "node:process";
 
@@ -158,7 +157,8 @@ async function install(projectRoot: string): Promise<void> {
   );
   // --ignore-scripts also skipped this package's own install script, which a
   // consumer's `npm install` runs. Run it here, and fail if it built anything:
-  // glibc installs use the prebuild, and every other platform builds nothing.
+  // glibc and macOS installs use the prebuild, and every other platform builds
+  // nothing.
   const { name } = await identity(projectRoot);
   const packageDir = join(installRoot, "node_modules", ...name.split("/"));
   execFileSync(execPath, [join(packageDir, "scripts", "install.cjs")], {
@@ -171,38 +171,52 @@ async function install(projectRoot: string): Promise<void> {
   console.log(`Installed ${basename(tarball)} into ${installRoot}`);
 }
 
-interface HeapTrimModule {
-  heapTrim(): unknown;
-  default: { heapTrim(): unknown };
-}
+/**
+ * JavaScript source for a function that throws unless a module namespace's
+ * named and default exports both work: `heapTrim()` returns a boolean, and
+ * `memoryStatus()` returns the kernel's readings on macOS and `undefined`
+ * elsewhere.
+ */
+const checkExports = `(label, mod) => {
+  for (const [exportName, exports] of [["named", mod], ["default", mod.default]]) {
+    const where = label + " " + exportName + " exports";
+    if (typeof exports.heapTrim() !== "boolean") {
+      throw new Error(where + ": heapTrim() did not return a boolean");
+    }
+    const status = exports.memoryStatus();
+    if (process.platform !== "darwin") {
+      if (status !== undefined) {
+        throw new Error(where + ": memoryStatus() returned " + JSON.stringify(status) + " off macOS");
+      }
+    } else if (
+      !Number.isInteger(status?.memorystatusLevel) ||
+      status.memorystatusLevel < 0 ||
+      status.memorystatusLevel > 100 ||
+      ![1, 2, 4].includes(status.vmPressureLevel)
+    ) {
+      throw new Error(where + ": memoryStatus() returned " + JSON.stringify(status));
+    }
+  }
+}`;
 
 async function load(projectRoot: string): Promise<void> {
   const installRoot = resolve(option("install-root"));
   const { name } = await identity(projectRoot);
-  const requireFromInstall = createRequire(join(installRoot, "package.json"));
+  const specifier = JSON.stringify(name);
 
-  const cjs = requireFromInstall(name) as HeapTrimModule;
-  if (
-    typeof cjs.heapTrim() !== "boolean" ||
-    typeof cjs.default.heapTrim() !== "boolean"
-  ) {
-    throw new Error("Packed module's heapTrim() did not return a boolean");
-  }
-
-  execFileSync(
-    execPath,
+  // --eval resolves the package from its cwd, the install root.
+  for (const [inputType, source] of [
+    ["commonjs", `(${checkExports})("CommonJS", require(${specifier}));`],
     [
-      "--input-type=module",
-      "--eval",
-      `
-        import heapTrimDefault, { heapTrim } from ${JSON.stringify(name)};
-        if (typeof heapTrim() !== "boolean" || typeof heapTrimDefault.heapTrim() !== "boolean") {
-          throw new Error("Packed ESM exports' heapTrim() did not return a boolean");
-        }
-      `,
+      "module",
+      `import * as mod from ${specifier}; (${checkExports})("ESM", mod);`,
     ],
-    { cwd: installRoot, stdio: "inherit" },
-  );
+  ] as const) {
+    execFileSync(execPath, [`--input-type=${inputType}`, "--eval", source], {
+      cwd: installRoot,
+      stdio: "inherit",
+    });
+  }
 
   console.log("Packed CommonJS and ESM entry points loaded successfully");
 }

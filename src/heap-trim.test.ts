@@ -2,19 +2,22 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { _dirname } from "./dirname";
 import heapTrimModule, { heapTrim } from "./index";
-import { isGlibc } from "./test-utils/platform";
+import { isDarwin, isGlibc, loadsAddon } from "./test-utils/platform";
 import { getTestTimeout } from "./test-utils/test-timeout-config";
 
 // glibc's free() shrinks the heap only from its top, so pages freed below a
 // live allocation stay resident. heapTrim() calls glibc's malloc_trim(0),
 // which releases those pages.
 
-// The heap-trim .node files this process has loaded: build/Release/heap_trim.node
-// or prebuilds/linux-<arch>/@photostructure+heap-trim.glibc.node.
+// The addon .node files this process has loaded: build/Release/memory.node,
+// prebuilds/linux-<arch>/@photostructure+memory.glibc.node, or
+// prebuilds/darwin-<arch>/@photostructure+memory.node.
 function loadedAddons(): string[] {
   return (
     process.report.getReport() as { sharedObjects: string[] }
-  ).sharedObjects.filter((path) => /heap[_+-]trim[^/\\]*\.node$/.test(path));
+  ).sharedObjects.filter((path) =>
+    /[/\\+]memory(?:\.glibc)?\.node$/.test(path),
+  );
 }
 
 // A preloaded allocator (ASan in scripts/sanitizers-test.sh, jemalloc,
@@ -86,13 +89,23 @@ describe("heapTrim()", () => {
     getTestTimeout(30000),
   );
 
-  (isGlibc ? it : it.skip)("loads the native addon on glibc", () => {
-    expect(loadedAddons()).not.toEqual([]);
+  (loadsAddon ? it : it.skip)(
+    "loads the native addon on glibc and macOS",
+    () => {
+      expect(loadedAddons()).not.toEqual([]);
+    },
+  );
+
+  // macOS loads the addon for memoryStatus(), but its heapTrim() calls nothing:
+  // see the measurements in src/index.ts.
+  (isDarwin ? it : it.skip)("returns false on macOS", () => {
+    expect(heapTrim()).toBe(false);
+    expect(heapTrimModule.heapTrim()).toBe(false);
   });
 
-  // musl, macOS, and Windows: see the measurements in src/index.ts.
-  (isGlibc ? it.skip : it)(
-    "returns false without loading the native addon off glibc",
+  // musl and Windows: see the measurements in src/index.ts.
+  (loadsAddon ? it.skip : it)(
+    "returns false without loading the native addon off glibc and macOS",
     () => {
       expect(heapTrim()).toBe(false);
       expect(heapTrimModule.heapTrim()).toBe(false);

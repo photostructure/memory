@@ -28,7 +28,7 @@ WarningsAsErrors: >
 # no headers yet, so this matches nothing; it is fs-metadata's filter, kept so
 # a header added under src/common, src/darwin, src/linux or src/windows is
 # analyzed. A plain '.*/src/.*' would match every path when the checkout lives
-# under a directory named `src` (e.g. ~/src/heap-trim), pulling in
+# under a directory named `src` (e.g. ~/src/memory), pulling in
 # node_modules/node-addon-api. Accepts both POSIX and Windows separators.
 HeaderFilterRegex: '.*[\\/]src[\\/](common|darwin|linux|windows)[\\/].*'
 FormatStyle: none

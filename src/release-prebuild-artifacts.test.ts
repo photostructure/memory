@@ -10,7 +10,7 @@ import {
 } from "./release-prebuild-artifacts";
 
 describe("release prebuild artifacts", () => {
-  const packageName = "@photostructure/heap-trim";
+  const packageName = "@photostructure/memory";
   let tempRoot: string;
 
   async function populatePrebuilds(projectRoot: string): Promise<void> {
@@ -25,7 +25,7 @@ describe("release prebuild artifacts", () => {
   }
 
   beforeEach(async () => {
-    tempRoot = await mkdtemp(join(tmpdir(), "heap-trim-release-test-"));
+    tempRoot = await mkdtemp(join(tmpdir(), "memory-release-test-"));
   });
 
   afterEach(async () => {
@@ -43,8 +43,10 @@ describe("release prebuild artifacts", () => {
         expectedPrebuildPath(packageName, target),
       ),
     ).toEqual([
-      "prebuilds/linux-x64/@photostructure+heap-trim.glibc.node",
-      "prebuilds/linux-arm64/@photostructure+heap-trim.glibc.node",
+      "prebuilds/darwin-x64/@photostructure+memory.node",
+      "prebuilds/darwin-arm64/@photostructure+memory.node",
+      "prebuilds/linux-x64/@photostructure+memory.glibc.node",
+      "prebuilds/linux-arm64/@photostructure+memory.glibc.node",
     ]);
   });
 
@@ -72,7 +74,7 @@ describe("release prebuild artifacts", () => {
     }
   });
 
-  test("accepts exactly the two expected prebuilds", async () => {
+  test("accepts exactly the expected prebuilds", async () => {
     const projectRoot = join(tempRoot, "project");
     await populatePrebuilds(projectRoot);
 

@@ -1,8 +1,10 @@
 import { readdir } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 
-// glibc only: src/index.ts doesn't load the addon anywhere else.
+// glibc Linux and macOS: src/index.ts doesn't load the addon anywhere else.
 export const prebuildTargets = [
+  { platform: "darwin", architecture: "x64", libc: null },
+  { platform: "darwin", architecture: "arm64", libc: null },
   { platform: "linux", architecture: "x64", libc: "glibc" },
   { platform: "linux", architecture: "arm64", libc: "glibc" },
 ] as const;
@@ -28,7 +30,8 @@ export function expectedPrebuildPath(
   target: PrebuildTarget,
 ): string {
   const binaryName = packageName.replaceAll("/", "+");
-  return `prebuilds/${target.platform}-${target.architecture}/${binaryName}.${target.libc}.node`;
+  const libcSuffix = target.libc == null ? "" : `.${target.libc}`;
+  return `prebuilds/${target.platform}-${target.architecture}/${binaryName}${libcSuffix}.node`;
 }
 
 export function expectedPrebuildPaths(packageName: string): string[] {
@@ -117,7 +120,7 @@ async function findRegularFiles(root: string): Promise<string[]> {
   return found.sort();
 }
 
-/** Verifies that `prebuilds/` contains exactly the release's two binaries. */
+/** Verifies that `prebuilds/` contains exactly the release's binaries. */
 export async function verifyPrebuilds({
   projectRoot,
   packageName,
