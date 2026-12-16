@@ -29,14 +29,13 @@ Next: in PhotoStructure, replace `@photostructure/heap-trim` with
       49904888065 on `main` passed every job, including the macOS tests
 - [x] Reviewed
 - [x] Released under the new name (Matthew)
+- [x] Matthew rejects the leftover `1.0.0` stage on npmjs.com (Staged Packages)
 - [ ] PhotoStructure switched to the new package
 
 ## Required reading
 
 - `AGENTS.md` in this repo, especially "Native Build Hardening" and
   "Release Process"
-- `doc/RELEASING.md`, "The first release under the new name": the new npm
-  name needs the bootstrap again
 - `src/index.ts` and `scripts/install.cjs`: both decide where the addon
   loads and builds
 - `src/release-prebuild-artifacts.ts`: the exact prebuild set a release
@@ -102,8 +101,10 @@ Measured on the 8 GiB, 8-core Mac mini (macOS 27.2, Node 24.22.3) on
 - The first release under the new name is `2.0.0` (Matthew, 2026-12-15,
   former Q1). Tag `v1.0.0` belongs to heap-trim's immutable release, and the
   release workflow bumps from `package.json`'s `1.0.0`, so `CHANGELOG.md`
-  names a major bump. Still unverified: whether the `npm stage publish`
-  bootstrap works from a checkout at `1.0.0` instead of `0.0.0`.
+  names a major bump. The `npm stage publish` bootstrap from a checkout at
+  `1.0.0` worked: npm created its `0.0.0-stage` placeholder and the Trusted
+  Publisher could then be added. Matthew rejected the leftover `1.0.0` stage
+  on 2026-12-16, after 2.0.0 shipped.
 
 Decided while implementing, by the implementing session, not Matthew:
 

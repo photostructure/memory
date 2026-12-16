@@ -23,40 +23,12 @@ Verify these conditions:
 - GitHub Actions can read `SSH_SIGNING_KEY`, `GIT_USER_NAME`, and
   `GIT_USER_EMAIL`.
 
-## The first release under the new name
+## Package history
 
 This package was `@photostructure/heap-trim` through version `1.0.0`, and tag
-`v1.0.0` belongs to that release. `package.json` is still at `1.0.0` and
-`CHANGELOG.md` has `## [Unreleased (major)]`, so the first release under
-`@photostructure/memory` bumps the version to `2.0.0`. After that release the
-heading is a bare `## [Unreleased]` again, and later releases name their own
-bump.
-
-npm configures a Trusted Publisher only for a package that already exists on
-the registry, and the publish job stages through that Trusted Publisher. So
-before the first run, `@photostructure/memory` has to exist. npm's
-staged-publishing docs say that staging a package that doesn't exist yet
-creates a public `0.0.0-stage` placeholder. The bootstrap, which nobody has
-run for the new name yet:
-
-1. A maintainer renames the GitHub repository from `photostructure/heap-trim`
-   to `photostructure/memory`. `package.json`'s `repository.url` and
-   `publish.yaml`'s `EXPECTED_REPOSITORY_URL` already name the new repository,
-   and the Trusted Publisher in step 3 names it too.
-2. A maintainer with publish rights on the `@photostructure` scope runs
-   `npm stage publish` once, with npm 11.15.0 or later, from a workstation
-   checkout of `main`, where `package.json` says `1.0.0`. Never approve that
-   `1.0.0` stage: it packs whatever `dist/` and `prebuilds/` the workstation
-   has. npm's docs don't say what rejecting it does to a package that didn't
-   exist before, so leave it pending. Nobody has checked that this works from
-   a version other than `0.0.0`.
-3. Once `main` passes CI, they add the Trusted Publisher in the package's
-   settings on npmjs.com. npm expires a new Trusted Publisher that hasn't
-   completed a publish within 2 days, and an expired one can't be used or
-   edited.
-4. Right away, they start the release below.
-5. Once npm serves `2.0.0`, they run
-   `npm deprecate @photostructure/heap-trim "Renamed to @photostructure/memory"`.
+`v1.0.0` belongs to that release. `2.0.0`, released on 2026-12-16, was the first
+release as `@photostructure/memory`, and `@photostructure/heap-trim` is
+deprecated in favor of it.
 
 ## Start and approve a release
 

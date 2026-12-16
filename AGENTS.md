@@ -138,8 +138,7 @@ have access to these organization-level signing secrets:
 - `GIT_USER_EMAIL`: release commit author email
 
 Do not create or move a release tag manually. Do not run `npm publish` from a
-workstation; the one exception is the one-time `npm stage publish` bootstrap
-in "The first release under the new name" in `doc/RELEASING.md`. To release:
+workstation. To release:
 
 1. Write the release notes in `CHANGELOG.md` under a heading that names the
    version bump: `## [Unreleased (patch)]`, `## [Unreleased (minor)]`, or
