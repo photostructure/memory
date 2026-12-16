@@ -39,7 +39,7 @@
   "scripts": {
     "install": "node scripts/install.cjs",
     "clean": "run-p clean:*",
-    "clean:dist": "del-cli coverage dist docs \"*.tsbuildinfo\"",
+    "clean:dist": "del-cli coverage dist docs prebuilds \"*.tsbuildinfo\"",
     "clean:gyp-cache": "del-cli --force build %USERPROFILE%/.node-gyp ~/.node-gyp",
     "clean:native": "node-gyp clean",
     "node-gyp-rebuild": "node-gyp rebuild",
