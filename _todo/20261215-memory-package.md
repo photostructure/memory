@@ -281,3 +281,11 @@ undefined`. The field names follow the sysctl names so a search finds both.
   `CPPFLAGS`. An injected null dereference in `binding.cpp` fails the lint on
   both platforms. fs-metadata's `scripts/clang-tidy.ts` and both
   lint jobs' bear installs are the same and need the same change.
+- 2026-12-16, same session. Both glibc prebuild jobs of run 49900887104 failed twice
+  on Docker Hub, with `unauthorized: incorrect username or password` and with
+  `toomanyrequests: too many failed login attempts`. The workflow never logs in, and
+  Docker's status page showed no incident. Matthew chose (1E-7 A) a pull script over a
+  single mirror: `scripts/pull-image.sh` tries Google's mirror, Amazon's mirror, then
+  Docker Hub, and tags the result with its Docker Hub name. The glibc prebuild and every
+  Alpine package check call it before `docker run`. All three served the same digests for
+  every tag these jobs pull. fs-metadata and node-sqlite pull from Docker Hub the same way.

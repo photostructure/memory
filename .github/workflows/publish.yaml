@@ -351,6 +351,7 @@ jobs:
         env:
           DOCKER_PLATFORM: ${{ matrix.platform }}
         run: |
+          scripts/pull-image.sh node:24.19.0-alpine --platform "$DOCKER_PLATFORM"
           docker run --rm \
             -v "$PWD:/tmp/project" \
             --entrypoint /bin/sh \
@@ -362,6 +363,7 @@ jobs:
           DOCKER_PLATFORM: ${{ matrix.platform }}
           NODE_VERSION: ${{ matrix.node-version }}
         run: |
+          scripts/pull-image.sh "node:${NODE_VERSION}-alpine" --platform "$DOCKER_PLATFORM"
           docker run --rm \
             -v "$PWD:/tmp/project" \
             --entrypoint /bin/sh \

@@ -293,6 +293,7 @@ jobs:
           path: package-artifact/
       - name: Install the packed package with the dependency age gate
         run: |
+          scripts/pull-image.sh node:24.19.0-alpine
           docker run --rm \
             -v "$PWD:/tmp/project" \
             --entrypoint /bin/sh \
@@ -300,6 +301,7 @@ jobs:
             -c 'test "$(npm --version)" = "11.17.0" && cd /tmp/project && npm ci --ignore-scripts && npm run release:install-package -- --project-root . --artifact-dir package-artifact --install-root package-install'
       - name: Load the packed package on a different Node.js major
         run: |
+          scripts/pull-image.sh node:26-alpine
           docker run --rm \
             -v "$PWD:/tmp/project" \
             --entrypoint /bin/sh \

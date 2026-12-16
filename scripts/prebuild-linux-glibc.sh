@@ -73,6 +73,8 @@ echo "Target architecture: $TARGET_ARCH (Docker platform: linux/$DOCKER_ARCH)"
 # Create a container, build inside it, then copy artifacts out
 CONTAINER_NAME="memory-build-$$"
 
+scripts/pull-image.sh node:22-bullseye --platform "linux/$DOCKER_ARCH"
+
 # Start container in background
 docker run -d \
   --name "$CONTAINER_NAME" \
