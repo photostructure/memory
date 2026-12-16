@@ -1,6 +1,6 @@
 {
   "name": "@photostructure/memory",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Return free C heap pages to the OS on glibc Linux, and read the macOS kernel's memory level and pressure, from Node.js",
   "homepage": "https://photostructure.github.io/memory/",
   "types": "./dist/index.d.ts",
