@@ -1,0 +1,224 @@
+---
+title: Rename heap-trim to @photostructure/memory and add memoryStatus()
+section: Platform
+---
+
+# TPP: Rename heap-trim to @photostructure/memory and add memoryStatus()
+
+## Summary
+
+PhotoStructure caps import concurrency at available memory divided by its
+`workerMemoryMb` estimate (`maxProcsForMem` in PhotoStructure's
+`src/core/work/MaxCpus.ts`). It reads available memory from Node's
+`process.availableMemory()`, which on macOS leaves out memory the kernel can
+compress or swap: an 8 GB Mac mini with other apps closed ran 2 imports
+while 6 slots showed "limited by memory". This package becomes
+`@photostructure/memory`, the home for PhotoStructure's native memory calls,
+and gains `memoryStatus()`, which returns the macOS kernel's own memory
+counters; PhotoStructure decides how to use them.
+
+## Current phase
+
+Next: write the failing `memoryStatus()` tests.
+
+- [x] Research & planning — measurements and decisions below
+- [ ] Breaking tests written
+- [ ] Implementation
+- [ ] Integration verified — `make preflight` here; CI green, including the
+      new macOS test job
+- [ ] Reviewed
+- [ ] Released under the new name (Matthew)
+- [ ] PhotoStructure switched to the new package
+
+## Required reading
+
+- `AGENTS.md` in this repo, especially "Native Build Hardening" and
+  "Release Process"
+- `doc/RELEASING.md`, "The first release": the new npm name needs that
+  bootstrap again
+- `src/index.ts` and `scripts/install.cjs`: both decide where the addon
+  loads and builds
+- `src/release-prebuild-artifacts.ts`: the exact prebuild set a release
+  accepts
+- `@photostructure/fs-metadata`'s `.github/workflows/build.yml`: the
+  `prebuild-mac-x64`, `prebuild-mac-arm64`, and `test-mac-win` jobs are the
+  darwin build and test jobs to copy
+- In PhotoStructure: `src/core/work/FreeMem.ts`, `src/core/work/MaxCpus.ts`,
+  `src/core/db/ReleaseIdleMemory.ts`
+
+## Description
+
+Measured on the 8 GiB, 8-core Mac mini (macOS 27.2, Node 24.22.3) on
+2026-12-15, with PhotoStructure syncing and the Claude desktop app running:
+
+| Reading                                   | First sample | Later sample |
+| ----------------------------------------- | ------------ | ------------ |
+| `process.availableMemory()`               | 1,682 MiB    | 1,540 MiB    |
+| `kern.memorystatus_level`                 | 42           | 39           |
+| `kern.memorystatus_vm_pressure_level`     | 1 (normal)   | 2 (warning)  |
+| `vm.swapusage` used                       | 3,766 MB     | 3,554 MB     |
+
+- `process.availableMemory()` is libuv's `uv_get_available_memory()`. On
+  macOS it returns Mach's free + inactive + purgeable page counts, where
+  Mach's free count includes speculative pages. On Linux it reads
+  `MemAvailable` capped by any cgroup limit, and on Windows
+  `GlobalMemoryStatusEx`'s `ullAvailPhys`; both already count reclaimable
+  memory, so only macOS needs native code.
+- `kern.memorystatus_level` is the percentage `memory_pressure` prints as
+  "System-wide memory free percentage". It roughly matches free +
+  `vm.page_pageable_external_count` + `vm.page_pageable_internal_count`, so
+  it counts anonymous pages the compressor would have to squeeze. That
+  breakdown is inferred from those counters, not checked against XNU.
+- The level is not the kernel's pressure state: the later sample had the
+  level at 39% while `kern.memorystatus_vm_pressure_level` reported warning.
+  At level 39, level × total memory would give 3 import slots at the
+  default `workerMemoryMb` of 1000 decimal MB, where today's figure gives 1.
+- A running PhotoStructure worker had 207 MB RSS, `dcraw_emu` 183 MB. One
+  snapshot, not a peak.
+
+## Decisions
+
+- The package name is `@photostructure/memory` (Matthew, 2026-12-15).
+- Put the read in this package, renamed, rather than in fs-metadata or a new
+  single-purpose package: PhotoStructure is this package's only consumer
+  (Matthew, 2026-12-15).
+- Read the kernel counters natively with `sysctlbyname`. Running
+  `/usr/sbin/sysctl` from PhotoStructure was rejected: Matthew has seen fork
+  fail on heavily loaded Macs, and PhotoStructure is reducing how much it
+  forks on macOS and Windows.
+- The package exports the raw kernel readings, and PhotoStructure's
+  `FreeMem.ts` decides what they mean (Matthew, 2026-12-15). The rule there:
+  at `kern.memorystatus_vm_pressure_level` 1 (normal), level × total memory
+  / 100; at 2 (warning) or 4 (critical), `process.availableMemory()`, so
+  concurrency falls back to today's figure once macOS reports pressure. On
+  the Mac mini this gains nothing in samples taken at warning pressure.
+- So the package has no `availableMemory()`: PhotoStructure would be its only
+  caller, and the pressure rule belongs with that caller.
+- Keep `heapTrim()`'s name and behavior: `binding.cpp` already returns
+  `false` when `__GLIBC__` is undefined, and `src/index.ts` records why macOS
+  gets no trim call.
+
+## Open questions
+
+- Q1: Which version does the first release under the new name get? Tag
+  `v1.0.0` already exists and points at heap-trim's immutable GitHub
+  release, and AGENTS.md forbids moving tags, so "The first release" in
+  `doc/RELEASING.md` can't be followed as written. The release workflow bumps
+  from `package.json`'s `1.0.0`, so the choices are `1.1.0` (minor) or
+  `2.0.0` (major: new name, and the addon now loads on macOS). Ask Matthew.
+  Also unverified: whether the `npm stage publish` bootstrap for the new name
+  works from a checkout at `1.0.0`; `doc/RELEASING.md` assumes `0.0.0`.
+
+## Solution
+
+`memoryStatus(): { memorystatusLevel: number; vmPressureLevel: number } |
+undefined`. The field names follow the sysctl names so a search finds both.
+
+- macOS: the addon reads `kern.memorystatus_level` (a percentage) and
+  `kern.memorystatus_vm_pressure_level` with `sysctlbyname`. A failure
+  throws with its errno; don't return `undefined` there, which PhotoStructure
+  would read as "not macOS" and silently use the undercount.
+- Everywhere else: `undefined`. On glibc Linux the addon still loads for
+  `heapTrim()`, and `src/index.ts` exports the raw binding as the default
+  export, so the binding needs a `memoryStatus` that returns `undefined`
+  there, or `src/index.ts` builds its own default object.
+
+## Tasks
+
+- [ ] Write tests in `src/` that fail today. On macOS, `memorystatusLevel`
+      is 0–100 and within a few points of `sysctl -n
+      kern.memorystatus_level` (the level moves between reads), and
+      `vmPressureLevel` is 1, 2, or 4. Don't assert a pressure level: a test
+      can't force one, and it changes between reads. Elsewhere,
+      `memoryStatus()` returns `undefined`. Spawning `sysctl` in a test is
+      fine.
+- [ ] Add the `sysctlbyname` reads to `src/binding.cpp` behind
+      `#if defined(__APPLE__)`, and `memoryStatus()` to `src/index.ts` on
+      the named and default exports.
+- [ ] Load the addon on macOS in `src/index.ts` and build it there in
+      `scripts/install.cjs`. Update the tests that assume glibc only:
+      `src/install-script.test.ts`, "returns false without loading the
+      native addon off glibc" in `src/heap-trim.test.ts`, and
+      `src/release-prebuild-artifacts.test.ts`.
+- [ ] Add darwin x64 and arm64 to `prebuildTargets` in
+      `src/release-prebuild-artifacts.ts`. Its targets require a `libc` field
+      and `expectedPrebuildPath` always adds `.${libc}.node`, so darwin paths
+      need a target shape without libc.
+- [ ] CI, in both `build.yml` and `publish.yaml`: add darwin prebuild jobs
+      copied from fs-metadata and add them to `pack`'s `needs:`; add a macOS
+      test job on `macos-15-intel` and `macos-15` that uses those prebuilds
+      and runs `npm run tests`, and add it to the release job's `needs:`;
+      make `release:load-package` (`load` in `scripts/release-package-cli.ts`)
+      call `memoryStatus()` from both entry points. Today Jest and
+      clang-tidy run only on Ubuntu, so without these jobs no macOS code is
+      tested before release. Decide whether `lint` gains a macos-15 row.
+- [ ] Rename to `@photostructure/memory` in every file
+      `rg -l --hidden -g '!.git' 'heap-trim|heap_trim|HEAP_TRIM'` lists,
+      including `EXPECTED_PACKAGE_NAME` and `EXPECTED_REPOSITORY_URL` in
+      `publish.yaml`, which reject a package whose identity doesn't match.
+      Also rename the addon regex in `loadedAddons()` in
+      `src/heap-trim.test.ts`, which the search misses.
+- [ ] Correct what becomes false once the addon loads on macOS: AGENTS.md's
+      overview and "Memory Checks", `doc/RELEASING.md`'s list of native
+      binaries and its note that `publish.yaml` "rebuilds both glibc
+      prebuilds", the comment on `build.yml`'s `lint` job, the comment on
+      `prebuildTargets`, the header comments of
+      `src/binding.cpp` and `scripts/install.cjs`, the `isGlibc` doc in
+      `src/test-utils/platform.ts`, and the README's opening and platform
+      table. Add a `CHANGELOG.md` entry naming the rename.
+- [ ] `make preflight` passes on macOS and Linux; CI passes.
+- [ ] Matthew renames the GitHub repo, runs the first-release bootstrap for
+      the new npm name, releases it, and runs
+      `npm deprecate @photostructure/heap-trim "Renamed to @photostructure/memory"`.
+- [ ] In PhotoStructure, replace `@photostructure/heap-trim` with
+      `@photostructure/memory` in the `core`, `library`, and `desktop`
+      `package.json` files, `ReleaseIdleMemory.ts`, `allowBuilds` in
+      `src/core/pnpm-workspace.yaml` and `src/library/pnpm-workspace.yaml`,
+      and the `asar.unpack` glob in `src/desktop/forge.config.js`. Make
+      `estimatedFreeMem` in `FreeMem.ts` apply the rule under Decisions to
+      `memoryStatus()`, with the rule in a pure function a spec tests with
+      fixed readings for each pressure level. Run the
+      Snyk check AGENTS.md requires, install with pnpm in `core` and
+      `library` and with `npm install` in `src/desktop` (which uses npm; its
+      `package-lock.json` is gitignored), and
+      confirm the packaged macOS desktop app unpacks and signs the new
+      `.node` file.
+- [ ] In PhotoStructure, update the heap-trim references in
+      `20261103-idle-memory-footprint.md`.
+
+## Tribal Knowledge
+
+- Reading these sysctls needs no privileges; `sysctl -n
+  kern.memorystatus_level` works as a normal user.
+- On macOS, `os.freemem()` is Mach's free count (free plus speculative
+  pages), which was 192 MiB in the first sample.
+- Out of scope: lowering PhotoStructure's `workerMemoryMb` default. Doing
+  that needs peak worker RSS measured on large RAW and video imports, which
+  nobody has measured.
+- Vetoed in review: adding a `priority` field to the frontmatter. This repo
+  has no priority folders, and fs-metadata's `_todo/` plans carry only
+  `title` and `section`.
+
+## Working log
+
+- 2026-12-15, `claude 0b3aac3f-f954-472e-b510-42e80c3d6e6d`, ran from the
+  PhotoStructure checkout; this plan is the only change in this repo.
+  Misstep: first called `kern.memorystatus_level` the kernel's pressure
+  figure; a later sample showed level 39 at warning pressure (R643-A).
+  Matthew then chose to export the raw readings (former Q2), which replaced
+  the planned `availableMemory()` with `memoryStatus()` after pass 4.
+  Review batch 1 (this file), pass 1, reviewers `claude
+  4c6c71da-edc6-4f02-9df2-5a9dab91a317` and `codex
+  01a27b8e-9623-77a0-8137-07052341ee62`. Accepted: R643-A (level is not
+  pressure; former Q2 added), R643-B and R697-A (`v1.0.0` tag exists; Q1
+  rewritten), R643-C and R697-B (no macOS tests in CI; CI task expanded),
+  R643-D and R697-C (pnpm `allowBuilds` and forge unpack glob), R697-D
+  (`publish.yaml` identity constants), R697-E (missing `/ 100`). Vetoed:
+  R697-F (see Tribal Knowledge). Also fixed: libuv's macOS formula, read
+  from its `src/unix/darwin.c`. Pass 2: Codex LAND; Claude accepted R643-E
+  (test raced the pressure level) and R643-F (`src/desktop`
+  install). Pass 3: accepted R643-G (end-to-end bounds need a margin) and
+  R697-G (desktop lockfile is gitignored, not committed). Pass 4: Codex
+  LAND, Claude LAND. Pass 5, after the `memoryStatus()` change: Codex LAND,
+  Claude LAND; its Minor note on the glibc default export was folded into
+  the Solution without another pass.
