@@ -19,8 +19,9 @@ counters; PhotoStructure decides how to use them.
 
 ## Current phase
 
-Next: Matthew approves the three package commits, then answers Q1 before
-the release step.
+Next: Matthew renames the GitHub repo to `photostructure/memory`, pushes
+`main`, and confirms CI passes; then the bootstrap in `doc/RELEASING.md`,
+"The first release under the new name".
 
 - [x] Research & planning — measurements and decisions below
 - [x] Breaking tests written
@@ -28,7 +29,7 @@ the release step.
 - [ ] Integration verified — `make preflight` here; CI green, including the
       new macOS test job (`make preflight` passes on macOS and Linux; CI
       needs a push)
-- [ ] Reviewed
+- [x] Reviewed
 - [ ] Released under the new name (Matthew)
 - [ ] PhotoStructure switched to the new package
 
@@ -36,8 +37,8 @@ the release step.
 
 - `AGENTS.md` in this repo, especially "Native Build Hardening" and
   "Release Process"
-- `doc/RELEASING.md`, "The first release": the new npm name needs that
-  bootstrap again
+- `doc/RELEASING.md`, "The first release under the new name": the new npm
+  name needs the bootstrap again
 - `src/index.ts` and `scripts/install.cjs`: both decide where the addon
   loads and builds
 - `src/release-prebuild-artifacts.ts`: the exact prebuild set a release
@@ -100,6 +101,12 @@ Measured on the 8 GiB, 8-core Mac mini (macOS 27.2, Node 24.22.3) on
   `false` when `__GLIBC__` is undefined, and `src/index.ts` records why macOS
   gets no trim call.
 
+- The first release under the new name is `2.0.0` (Matthew, 2026-12-15,
+  former Q1). Tag `v1.0.0` belongs to heap-trim's immutable release, and the
+  release workflow bumps from `package.json`'s `1.0.0`, so `CHANGELOG.md`
+  names a major bump. Still unverified: whether the `npm stage publish`
+  bootstrap works from a checkout at `1.0.0` instead of `0.0.0`.
+
 Decided while implementing, by the implementing session, not Matthew:
 
 - `lint` gains a `macos-15` row: clang-tidy analyzes only the host's
@@ -122,14 +129,7 @@ Decided while implementing, by the implementing session, not Matthew:
 
 ## Open questions
 
-- Q1: Which version does the first release under the new name get? Tag
-  `v1.0.0` already exists and points at heap-trim's immutable GitHub
-  release, and AGENTS.md forbids moving tags, so "The first release" in
-  `doc/RELEASING.md` can't be followed as written. The release workflow bumps
-  from `package.json`'s `1.0.0`, so the choices are `1.1.0` (minor) or
-  `2.0.0` (major: new name, and the addon now loads on macOS). Ask Matthew.
-  Also unverified: whether the `npm stage publish` bootstrap for the new name
-  works from a checkout at `1.0.0`; `doc/RELEASING.md` assumes `0.0.0`.
+None.
 
 ## Solution
 
@@ -260,3 +260,11 @@ undefined`. The field names follow the sysctl names so a search finds both.
   findings. Codex could not rebuild natively or run the kernel reads in its
   sandbox; Claude ran the native build, both test modes, and the packed
   install and load on this Mac.
+  Matthew approved the three commits in gavel: `f89d650` (dependency and
+  action updates), `acbb092` (macOS 11.0 target), `d47efdb` (rename and
+  `memoryStatus()`). He chose `2.0.0` for Q1; `CHANGELOG.md` and
+  `doc/RELEASING.md` were updated to match. Review batch 3
+  (that doc edit), pass 1, reviewers
+  `codex 01a27daa-1afe-7b13-813f-a00a12bd898b` and
+  `claude c1e33444-6895-48d1-84fc-c9467d407aa7`: Codex LAND, Claude LAND, no
+  findings.
