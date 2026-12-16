@@ -19,18 +19,16 @@ counters; PhotoStructure decides how to use them.
 
 ## Current phase
 
-Next: Matthew renames the GitHub repo to `photostructure/memory`, pushes
-`main`, and confirms CI passes; then the bootstrap in `doc/RELEASING.md`,
-"The first release under the new name".
+Next: in PhotoStructure, replace `@photostructure/heap-trim` with
+`@photostructure/memory` 2.0.0, which npm now serves.
 
 - [x] Research & planning — measurements and decisions below
 - [x] Breaking tests written
 - [x] Implementation
-- [ ] Integration verified — `make preflight` here; CI green, including the
-      new macOS test job (`make preflight` passes on macOS and Linux; CI
-      needs a push)
+- [x] Integration verified — `make preflight` passes on macOS and Linux; CI run
+      49904888065 on `main` passed every job, including the macOS tests
 - [x] Reviewed
-- [ ] Released under the new name (Matthew)
+- [x] Released under the new name (Matthew)
 - [ ] PhotoStructure switched to the new package
 
 ## Required reading
@@ -188,8 +186,8 @@ undefined`. The field names follow the sysctl names so a search finds both.
       `src/binding.cpp` and `scripts/install.cjs`, the `isGlibc` doc in
       `src/test-utils/platform.ts`, and the README's opening and platform
       table. Add a `CHANGELOG.md` entry naming the rename.
-- [ ] `make preflight` passes on macOS and Linux; CI passes.
-- [ ] Matthew renames the GitHub repo, runs the first-release bootstrap for
+- [x] `make preflight` passes on macOS and Linux; CI passes.
+- [x] Matthew renames the GitHub repo, runs the first-release bootstrap for
       the new npm name, releases it, and runs
       `npm deprecate @photostructure/heap-trim "Renamed to @photostructure/memory"`.
 - [ ] In PhotoStructure, replace `@photostructure/heap-trim` with
