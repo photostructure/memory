@@ -55,6 +55,15 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Run linters
         run: npm run lint
+      # clang-tidy reported 'napi.h' file not found for src/binding.cpp on
+      # macos-15, but not on a macOS 27 workstation with the same bear and
+      # LLVM. This prints what it read.
+      - name: Show the compile database clang-tidy read
+        if: failure() && runner.os == 'macOS'
+        run: |
+          bear --version
+          which -a make cc c++
+          cat compile_commands.json
       - name: Build JavaScript and declarations
         run: npm run build:dist
       - name: Verify package exports
